@@ -6,6 +6,7 @@ const inserted = [];
 let onClicked;
 let openTabs = [];
 let extraction;
+let pageSelection;
 
 const event = { addListener() {}, removeListener() {} };
 const area = { get: (keys, cb) => (cb ? cb({}) : Promise.resolve({})), set: (v, cb) => (cb ? cb() : Promise.resolve()), remove: (k, cb) => (cb ? cb() : Promise.resolve()) };
@@ -27,6 +28,11 @@ globalThis.chrome = {
   },
   scripting: {
     executeScript: ({ target, func, args }, cb) => {
+      if (func.name === "readSelectionFromPage") {
+        return pageSelection === null
+          ? Promise.reject(new Error("Cannot access page"))
+          : Promise.resolve([{ result: pageSelection }]);
+      }
       if (func.name === "extractVisiblePageText") {
         cb([{ result: extraction }]);
         return;
@@ -70,4 +76,22 @@ test("link command does not use the title or text of the open page", async () =>
 
   assert.match(inserted[0].text, /https:\/\/other\.example\/a/);
   assert.doesNotMatch(inserted[0].text, /Открытая страница|Текст страницы/);
+});
+
+test("selected text keeps its line breaks", async () => {
+  pageSelection = "Первый абзац\n\nВторой абзац";
+  const info = { selectionText: "Первый абзац Второй абзац", pageUrl: sourceTab.url };
+
+  await onClicked({ ...info, menuItemId: "sendToDeepSeek" }, sourceTab);
+  assert.equal(inserted[0].text, pageSelection);
+
+  await onClicked({ ...info, menuItemId: "summarizeInChatGPT" }, sourceTab);
+  assert.match(inserted[1].text, /<текст>\nПервый абзац\n\nВторой абзац\n<\/текст>/);
+});
+
+test("selected text falls back to the menu text when the page is not readable", async () => {
+  pageSelection = null;
+  await onClicked({ menuItemId: "sendToDeepSeek", selectionText: "Из меню", pageUrl: sourceTab.url }, sourceTab);
+
+  assert.equal(inserted[0].text, "Из меню");
 });

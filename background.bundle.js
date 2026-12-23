@@ -2812,6 +2812,29 @@ function executePageExtraction(tabId) {
   });
 }
 
+function readSelectionFromPage() {
+  return window.getSelection()?.toString().trim() || "";
+}
+
+// Chrome strips line breaks from info.selectionText, so the selection is read
+// from the page; the menu text stays as a fallback where scripts are forbidden.
+async function getSelectionWithLineBreaks(info, tab) {
+  if (!info.selectionText || !tab?.id) {
+    return info.selectionText;
+  }
+
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [info.frameId || 0] },
+      func: readSelectionFromPage
+    });
+    return results?.[0]?.result || info.selectionText;
+  } catch (error) {
+    console.warn("Selection read failed:", error.message);
+    return info.selectionText;
+  }
+}
+
 async function loadSettings() {
   try {
     return await loadSettingsFromStorage();
@@ -3259,7 +3282,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+chrome.contextMenus.onClicked.addListener(async (clickInfo, tab) => {
+  const info = { ...clickInfo, selectionText: await getSelectionWithLineBreaks(clickInfo, tab) };
   const settings = await loadSettings();
   const customCommand = settings.customCommands.find((command) => command.id === info.menuItemId);
   if (customCommand) {
