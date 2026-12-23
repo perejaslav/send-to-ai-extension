@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { buildMenuDescriptors } from "../menus.js";
+import { buildDefaultSettings } from "../settings.js";
 
 test("buildMenuDescriptors groups special actions under their services", () => {
   const descriptors = buildMenuDescriptors({
@@ -410,4 +411,15 @@ test("buildMenuDescriptors filters custom commands by active profiles", () => {
   assert.ok(ids.includes("marketing-command"));
   assert.ok(ids.includes("unprofiled-command"));
   assert.ok(!ids.includes("research-command"));
+});
+
+test("DeepSeek has the full submenu for selected text", () => {
+  const items = buildMenuDescriptors(buildDefaultSettings()).filter((item) => item.parentId === "sendToDeepSeekMenu");
+
+  assert.deepEqual(items.map((item) => item.title), [
+    "Отправить выделенное",
+    "Перевести на русский",
+    "Сделать саммари",
+    "Провести фактчекинг"
+  ]);
 });

@@ -15,7 +15,7 @@ Current version: **4.8.2**. In Yandex Browser the extension's service worker run
 - Five editable YouTube templates: article, summary, fact list, Telegram post, and research points — with service selection and the `{youtubeUrl}` variable
 - Custom user commands with their own prompt templates
 - Command profiles: base, marketing, editing, translation, research, YouTube, and Hermes Agent
-- Visible page text extraction (up to 30,000 characters) for page commands and the `{pageText}` variable
+- Visible page text extraction (up to 30,000 characters) for commands using the `{pageText}` variable
 - Settings import/export as JSON
 - Diagnostics log of recent errors without storing prompt text
 - Light and dark theme for the options page
@@ -32,7 +32,7 @@ Current version: **4.8.2**. In Yandex Browser the extension's service worker run
 | **Google Gemini** | Send text |
 | **Google AI Studio** | Send text |
 | **Claude** | Send text |
-| **DeepSeek** | Send text; summary, fact-checking, translation, and key points for pages and links |
+| **DeepSeek** | Send, translate to Russian, summary, fact-checking; summary, fact-checking, translation, and key points for pages and links |
 | **Z.ai** | Send text |
 | **Kimi AI** | Send text |
 | **Minimax** | Send text |
@@ -64,6 +64,10 @@ Send to AI
 |- Google AI Studio
 |- Claude
 |- DeepSeek
+|  |- Send selection
+|  |- Translate to Russian
+|  |- Make summary
+|  |- Perform fact-checking
 |- Z.ai
 |- Kimi AI
 |- Minimax
@@ -90,12 +94,13 @@ Available service commands:
 - **Grok → Translate to Russian** - translates the selected text to Russian before sending
 - **Grok → Make summary** - creates a concise summary of the selected text
 - **Grok → Perform fact-checking** - fact-checks claims in the selected text with reliability classification
+- **DeepSeek** - the same four commands for the selected text
 - **Pages and links** - summary, fact-checking, translation, and key points commands for a page or link in ChatGPT
 - **Pages and links in Qwen** - the same commands powered by Qwen
 - **Pages and links in Grok** - the same commands powered by Grok
 - **Pages and links in DeepSeek** - the same commands powered by DeepSeek
 
-Page commands put the visible page text into the prompt, or the link if the text cannot be read. Link commands pass only the address. If a page is longer than 30,000 characters, the prompt says that the text was truncated.
+Page and link commands pass the address and the instructions, not the page text.
 - **My commands** - custom prompt commands from settings
 
 ## Installation
@@ -149,7 +154,7 @@ Templates are editable on the options page: prompt text, title, target service, 
 6. Click **Save**
 7. Open the context menu on a page and pick the command in the **My commands** submenu
 
-For commands with the **Page text** context, the extension extracts the visible text of the current page and substitutes it into `{pageText}`.
+For commands with the **Page text** context, the extension extracts the visible text of the current page and substitutes it into `{pageText}`. If the page is longer than 30,000 characters, a truncation note is added.
 
 ### Menu Configuration
 
@@ -157,7 +162,7 @@ For commands with the **Page text** context, the extension extracts the visible 
 2. In the **Services** section enable or disable services
 3. Note that **ChatGPT**, **Qwen AI**, and **Grok** are pinned first
 4. Reorder the remaining services with drag and drop
-5. In the **Service commands** section toggle the nested commands of ChatGPT, Qwen AI, and Grok
+5. In the **Service commands** section toggle the nested commands of ChatGPT, Qwen AI, Grok, and DeepSeek
 6. In the **Qwen for pages and links**, **Grok for pages and links**, and **DeepSeek for pages and links** sections configure the page/link commands
 7. Click **Save**
 

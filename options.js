@@ -413,7 +413,8 @@ function renderActionGroup(serviceId, actions) {
 function renderSpecialActionsList() {
   specialActionsListElement.textContent = "";
 
-  for (const serviceId of PINNED_SERVICE_IDS) {
+  const serviceIds = new Set([...PINNED_SERVICE_IDS, ...SPECIAL_ACTIONS.map((action) => action.serviceId)]);
+  for (const serviceId of serviceIds) {
     const actions = SPECIAL_ACTIONS.filter((action) => action.serviceId === serviceId);
     if (actions.length > 0) {
       specialActionsListElement.append(renderActionGroup(serviceId, actions));

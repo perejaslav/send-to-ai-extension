@@ -69,26 +69,17 @@ export function getPageTextWithNote(extraction) {
   return `${text}\n\n[Текст страницы обрезан: передано ${extraction.returnedTextLength} из ${extraction.textLength} символов. Предупреди об этом в ответе.]`;
 }
 
-export function buildPageOrLinkPrompt(contextType, actionType, sourceUrl, { title = "", pageText = "" } = {}) {
+// Only the address is passed: the full page text often does not fit into a chat.
+export function buildPageOrLinkPrompt(actionType, sourceUrl, title = "") {
   if (!PROMPT_TASKS[actionType]) {
     return null;
   }
 
-  const lines = buildTaskLines(actionType);
-
-  if (pageText) {
-    lines.push(`Источник: ${sourceUrl}`);
-    if (title) {
-      lines.push(`Заголовок: ${title}`);
-    }
-    lines.push("", ...buildSourceTextLines(pageText));
-    return lines.join("\n");
-  }
-
-  lines.push(
+  return [
+    ...buildTaskLines(actionType),
     `Открой страницу по ссылке и работай с её содержимым: ${sourceUrl}`,
+    ...(title ? [`Заголовок страницы: ${title}`] : []),
     "",
     "Если открыть или прочитать страницу не удалось, скажи об этом одной фразой и не пиши по адресу, заголовку или своим знаниям."
-  );
-  return lines.join("\n");
+  ].join("\n");
 }

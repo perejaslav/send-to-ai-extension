@@ -1098,28 +1098,19 @@ function getPageTextWithNote(extraction) {
   return `${text}\n\n[Текст страницы обрезан: передано ${extraction.returnedTextLength} из ${extraction.textLength} символов. Предупреди об этом в ответе.]`;
 }
 
-function buildPageOrLinkPrompt(contextType, actionType, sourceUrl, { title = "", pageText = "" } = {}) {
+// Only the address is passed: the full page text often does not fit into a chat.
+function buildPageOrLinkPrompt(actionType, sourceUrl, title = "") {
   if (!PROMPT_TASKS[actionType]) {
     return null;
   }
 
-  const lines = buildTaskLines(actionType);
-
-  if (pageText) {
-    lines.push(`Источник: ${sourceUrl}`);
-    if (title) {
-      lines.push(`Заголовок: ${title}`);
-    }
-    lines.push("", ...buildSourceTextLines(pageText));
-    return lines.join("\n");
-  }
-
-  lines.push(
+  return [
+    ...buildTaskLines(actionType),
     `Открой страницу по ссылке и работай с её содержимым: ${sourceUrl}`,
+    ...(title ? [`Заголовок страницы: ${title}`] : []),
     "",
     "Если открыть или прочитать страницу не удалось, скажи об этом одной фразой и не пиши по адресу, заголовку или своим знаниям."
-  );
-  return lines.join("\n");
+  ].join("\n");
 }
 
 // === services.js ===
@@ -1390,6 +1381,24 @@ const SPECIAL_ACTIONS = [
     title: "Провести фактчекинг в Grok",
     serviceId: "sendToGrok",
     transformText: (selectedText) => buildTextPrompt("factcheck", selectedText)
+  },
+  {
+    id: "sendAndTranslateToDeepSeek",
+    title: "Отправить и перевести в DeepSeek",
+    serviceId: "sendToDeepSeek",
+    transformText: (selectedText) => buildTextPrompt("translate", selectedText)
+  },
+  {
+    id: "summarizeInDeepSeek",
+    title: "Сделать саммари в DeepSeek",
+    serviceId: "sendToDeepSeek",
+    transformText: (selectedText) => buildTextPrompt("summary", selectedText)
+  },
+  {
+    id: "factCheckInDeepSeek",
+    title: "Провести фактчекинг в DeepSeek",
+    serviceId: "sendToDeepSeek",
+    transformText: (selectedText) => buildTextPrompt("factcheck", selectedText)
   }
 ];
 
@@ -1459,12 +1468,15 @@ const SPECIAL_ACTION_COMPACT_TITLES = {
   sendAndTranslateToQwen: "Перевести на русский",
   sendAndTranslateToChatGPT: "Перевести на русский",
   sendAndTranslateToGrok: "Перевести на русский",
+  sendAndTranslateToDeepSeek: "Перевести на русский",
   summarizeInQwen: "Сделать саммари",
   summarizeInChatGPT: "Сделать саммари",
   summarizeInGrok: "Сделать саммари",
+  summarizeInDeepSeek: "Сделать саммари",
   factCheckInQwen: "Провести фактчекинг",
   factCheckInChatGPT: "Провести фактчекинг",
-  factCheckInGrok: "Провести фактчекинг"
+  factCheckInGrok: "Провести фактчекинг",
+  factCheckInDeepSeek: "Провести фактчекинг"
 };
 
 function getCompactSpecialActionTitle(action) {
@@ -3115,20 +3127,6 @@ async function handleYouTubeTemplateAction(linkUrl, templateId, settings) {
   });
 }
 
-async function readPageTextForPrompt(tab) {
-  if (!tab?.id) {
-    return "";
-  }
-
-  try {
-    return getPageTextWithNote(await executePageExtraction(tab.id));
-  } catch (error) {
-    // Some pages forbid scripts; the prompt then asks to open the link instead.
-    console.warn("Page text extraction failed:", error.message);
-    return "";
-  }
-}
-
 async function handleContextAction(action, info, tab) {
   const sourceUrl = action.contextType === "page"
     ? info.pageUrl || tab?.url || ""
@@ -3158,10 +3156,9 @@ async function handleContextAction(action, info, tab) {
     return;
   }
 
-  const pageSource = action.contextType === "page"
-    ? { title: tab?.title || "", pageText: await readPageTextForPrompt(tab) }
-    : {};
-  const textToInsert = buildPageOrLinkPrompt(action.contextType, action.actionType, sourceUrl, pageSource);
+  // The tab title describes the open page, not the page behind a link.
+  const title = action.contextType === "page" ? tab?.title || "" : "";
+  const textToInsert = buildPageOrLinkPrompt(action.actionType, sourceUrl, title);
   if (!textToInsert) {
     const result = { status: "command_invalid" };
     showActionStatus(result);

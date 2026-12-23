@@ -54,21 +54,20 @@ test.beforeEach(() => {
   extraction = { status: "success", text: "Текст страницы", wasTruncated: false };
 });
 
-test("page command sends page text in a new chat and leaves the open chat alone", async () => {
+test("page command sends only the link in a new chat and leaves the open chat alone", async () => {
   openTabs = [{ id: 7, windowId: 3, lastAccessed: 1 }];
   await onClicked({ menuItemId: "pageSummaryInChatGPT", pageUrl: sourceTab.url }, sourceTab);
 
   assert.deepEqual(calls, [["tab", "https://chatgpt.com/", 3]]);
   assert.equal(inserted[0].tabId, 60);
-  assert.match(inserted[0].text, /<текст>\nТекст страницы\n<\/текст>/);
+  assert.match(inserted[0].text, /Открой страницу по ссылке.*https:\/\/example\.com\/\nЗаголовок страницы: Открытая страница/);
+  assert.doesNotMatch(inserted[0].text, /Текст страницы/);
 });
 
-test("page command falls back to the link when the text is unavailable", async () => {
-  extraction = { status: "empty", text: "" };
+test("a new window is opened when the service has no tabs", async () => {
   await onClicked({ menuItemId: "pageSummaryInChatGPT", pageUrl: sourceTab.url }, sourceTab);
 
   assert.deepEqual(calls, [["window", "https://chatgpt.com/"]]);
-  assert.match(inserted[0].text, /Открой страницу по ссылке/);
 });
 
 test("link command does not use the title or text of the open page", async () => {

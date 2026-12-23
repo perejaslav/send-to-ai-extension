@@ -435,20 +435,6 @@ async function handleYouTubeTemplateAction(linkUrl, templateId, settings) {
   });
 }
 
-async function readPageTextForPrompt(tab) {
-  if (!tab?.id) {
-    return "";
-  }
-
-  try {
-    return getPageTextWithNote(await executePageExtraction(tab.id));
-  } catch (error) {
-    // Some pages forbid scripts; the prompt then asks to open the link instead.
-    console.warn("Page text extraction failed:", error.message);
-    return "";
-  }
-}
-
 async function handleContextAction(action, info, tab) {
   const sourceUrl = action.contextType === "page"
     ? info.pageUrl || tab?.url || ""
@@ -478,10 +464,9 @@ async function handleContextAction(action, info, tab) {
     return;
   }
 
-  const pageSource = action.contextType === "page"
-    ? { title: tab?.title || "", pageText: await readPageTextForPrompt(tab) }
-    : {};
-  const textToInsert = buildPageOrLinkPrompt(action.contextType, action.actionType, sourceUrl, pageSource);
+  // The tab title describes the open page, not the page behind a link.
+  const title = action.contextType === "page" ? tab?.title || "" : "";
+  const textToInsert = buildPageOrLinkPrompt(action.actionType, sourceUrl, title);
   if (!textToInsert) {
     const result = { status: "command_invalid" };
     showActionStatus(result);

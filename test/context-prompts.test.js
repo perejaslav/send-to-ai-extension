@@ -3,29 +3,24 @@ import assert from "node:assert/strict";
 
 import { buildPageOrLinkPrompt, buildTextPrompt, getPageTextWithNote } from "../context-prompts.js";
 
-test("page prompt carries the page text, title and url", () => {
-  const prompt = buildPageOrLinkPrompt("page", "summary", "https://example.com/page", {
-    title: "Example Page",
-    pageText: "Первый абзац.\nВторой абзац."
-  });
+test("page prompt asks to open the link and names the page", () => {
+  const prompt = buildPageOrLinkPrompt("summary", "https://example.com/page", "Example Page");
 
   assert.match(prompt, /^Сделай саммари/);
-  assert.match(prompt, /Источник: https:\/\/example\.com\/page\nЗаголовок: Example Page/);
-  assert.match(prompt, /<текст>\nПервый абзац\.\nВторой абзац\.\n<\/текст>$/);
-  assert.doesNotMatch(prompt, /Открой страницу/);
+  assert.match(prompt, /Открой страницу по ссылке.*https:\/\/example\.com\/page\nЗаголовок страницы: Example Page/);
 });
 
-test("prompt without page text asks to open the link", () => {
-  const prompt = buildPageOrLinkPrompt("link", "factcheck", "https://example.com/link");
+test("link prompt has no title line", () => {
+  const prompt = buildPageOrLinkPrompt("factcheck", "https://example.com/link");
 
   assert.match(prompt, /Проведи фактчекинг/);
   assert.match(prompt, /📌 Статус/);
   assert.match(prompt, /Открой страницу по ссылке.*https:\/\/example\.com\/link/);
-  assert.doesNotMatch(prompt, /<текст>|Заголовок:/);
+  assert.doesNotMatch(prompt, /Заголовок страницы:/);
 });
 
 test("unknown action gives no prompt", () => {
-  assert.equal(buildPageOrLinkPrompt("page", "nope", "https://example.com"), null);
+  assert.equal(buildPageOrLinkPrompt("nope", "https://example.com"), null);
 });
 
 test("buildTextPrompt wraps the selected text", () => {

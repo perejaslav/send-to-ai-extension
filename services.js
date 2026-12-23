@@ -267,6 +267,24 @@ export const SPECIAL_ACTIONS = [
     title: "Провести фактчекинг в Grok",
     serviceId: "sendToGrok",
     transformText: (selectedText) => buildTextPrompt("factcheck", selectedText)
+  },
+  {
+    id: "sendAndTranslateToDeepSeek",
+    title: "Отправить и перевести в DeepSeek",
+    serviceId: "sendToDeepSeek",
+    transformText: (selectedText) => buildTextPrompt("translate", selectedText)
+  },
+  {
+    id: "summarizeInDeepSeek",
+    title: "Сделать саммари в DeepSeek",
+    serviceId: "sendToDeepSeek",
+    transformText: (selectedText) => buildTextPrompt("summary", selectedText)
+  },
+  {
+    id: "factCheckInDeepSeek",
+    title: "Провести фактчекинг в DeepSeek",
+    serviceId: "sendToDeepSeek",
+    transformText: (selectedText) => buildTextPrompt("factcheck", selectedText)
   }
 ];
 
@@ -336,12 +354,15 @@ export const SPECIAL_ACTION_COMPACT_TITLES = {
   sendAndTranslateToQwen: "Перевести на русский",
   sendAndTranslateToChatGPT: "Перевести на русский",
   sendAndTranslateToGrok: "Перевести на русский",
+  sendAndTranslateToDeepSeek: "Перевести на русский",
   summarizeInQwen: "Сделать саммари",
   summarizeInChatGPT: "Сделать саммари",
   summarizeInGrok: "Сделать саммари",
+  summarizeInDeepSeek: "Сделать саммари",
   factCheckInQwen: "Провести фактчекинг",
   factCheckInChatGPT: "Провести фактчекинг",
-  factCheckInGrok: "Провести фактчекинг"
+  factCheckInGrok: "Провести фактчекинг",
+  factCheckInDeepSeek: "Провести фактчекинг"
 };
 
 export function getCompactSpecialActionTitle(action) {
