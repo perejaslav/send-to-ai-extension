@@ -28,7 +28,7 @@ globalThis.chrome = {
   },
   scripting: {
     executeScript: ({ target, func, args }, cb) => {
-      if (func.name === "readSelectionFromPage") {
+      if (func.name === "readSelectionAsMarkdown") {
         return pageSelection === null
           ? Promise.reject(new Error("Cannot access page"))
           : Promise.resolve([{ result: pageSelection }]);

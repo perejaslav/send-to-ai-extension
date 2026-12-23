@@ -7,6 +7,7 @@ Current version: **4.8.2**. In Yandex Browser the extension's service worker run
 ## Features
 
 - Send selected text to an AI assistant from the context menu in one click
+- Headings, lists, bold text, links, code, and tables in the selection are passed as Markdown
 - Every send opens a new chat: next to an already opened service tab, or in a new window
 - Auto-insert selected text into the chat input with fallback strategies
 - **ChatGPT**, **Qwen AI**, and **Grok** are pinned at the top of the menu with nested command submenus
@@ -268,6 +269,7 @@ send-to-ai-extension/
 |- diagnostics.js
 |- profiles.js
 |- page-extractor.js
+|- selection-reader.js
 |- popup.html
 |- popup.css
 |- popup.js

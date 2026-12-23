@@ -163,10 +163,12 @@ export function insertTextIntoPage(text, profile) {
   };
 
   // textContent drops line breaks between paragraphs, and some editors turn
-  // pasted Markdown into formatting, so only letters and digits are compared.
+  // pasted Markdown into formatting, so only letters
+  // are compared (list numbers and link addresses
+  // may be turned into formatting too).
   const normalizeForCompare = (value) => {
     const source = String(value || "");
-    return source.replace(/[^\p{L}\p{N}]+/gu, "") || source.replace(/\s+/g, "");
+    return source.replace(/\]\(https?:[^)\s]*\)/g, "").replace(/\P{L}+/gu, "") || source.replace(/\s+/g, "");
   };
 
   const isMeaningfullyInserted = (actualValue, expectedValue) => {

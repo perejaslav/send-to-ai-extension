@@ -5,6 +5,7 @@ import {
 import { appendDiagnosticsLog, getDiagnosticStatusTitle } from "./diagnostics.js";
 import { insertTextIntoPage } from "./insertion.js";
 import { extractVisiblePageText } from "./page-extractor.js";
+import { readSelectionAsMarkdown } from "./selection-reader.js";
 import { buildPageOrLinkPrompt, getPageTextWithNote } from "./context-prompts.js";
 import { buildMenuDescriptors } from "./menus.js";
 import { DEFAULT_SETTINGS } from "./settings.js";
@@ -132,13 +133,9 @@ function executePageExtraction(tabId) {
   });
 }
 
-function readSelectionFromPage() {
-  return window.getSelection()?.toString().trim() || "";
-}
-
-// Chrome strips line breaks from info.selectionText, so the selection is read
+// Chrome strips line breaks and formatting from info.selectionText, so the selection is read
 // from the page; the menu text stays as a fallback where scripts are forbidden.
-async function getSelectionWithLineBreaks(info, tab) {
+async function getFormattedSelection(info, tab) {
   if (!info.selectionText || !tab?.id) {
     return info.selectionText;
   }
@@ -146,7 +143,7 @@ async function getSelectionWithLineBreaks(info, tab) {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id, frameIds: [info.frameId || 0] },
-      func: readSelectionFromPage
+      func: readSelectionAsMarkdown
     });
     return results?.[0]?.result || info.selectionText;
   } catch (error) {
@@ -588,7 +585,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 chrome.contextMenus.onClicked.addListener(async (clickInfo, tab) => {
-  const info = { ...clickInfo, selectionText: await getSelectionWithLineBreaks(clickInfo, tab) };
+  const info = { ...clickInfo, selectionText: await getFormattedSelection(clickInfo, tab) };
   const settings = await loadSettings();
   const customCommand = settings.customCommands.find((command) => command.id === info.menuItemId);
   if (customCommand) {
