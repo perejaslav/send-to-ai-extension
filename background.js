@@ -5,7 +5,8 @@ import {
 import { appendDiagnosticsLog, getDiagnosticStatusTitle } from "./diagnostics.js";
 import { insertTextIntoPage } from "./insertion.js";
 import { extractVisiblePageText } from "./page-extractor.js";
-import { buildPageOrLinkPrompt } from "./context-prompts.js";
+import { readSelectionAsMarkdown } from "./selection-reader.js";
+import { buildPageOrLinkPrompt, getPageTextWithNote } from "./context-prompts.js";
 import { buildMenuDescriptors } from "./menus.js";
 import { DEFAULT_SETTINGS } from "./settings.js";
 import { LOCAL_SETTINGS_KEYS, SYNC_SETTINGS_KEYS, loadSettingsFromStorage } from "./settings-storage.js";
@@ -53,9 +54,9 @@ function updateWindow(windowId, updateInfo) {
   });
 }
 
-function updateTab(tabId, updateProperties) {
+function createTab(createProperties) {
   return new Promise((resolve, reject) => {
-    chrome.tabs.update(tabId, updateProperties, (tab) => {
+    chrome.tabs.create(createProperties, (tab) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
         return;
@@ -130,6 +131,25 @@ function executePageExtraction(tabId) {
       }
     );
   });
+}
+
+// Chrome strips line breaks and formatting from info.selectionText, so the selection is read
+// from the page; the menu text stays as a fallback where scripts are forbidden.
+async function getFormattedSelection(info, tab) {
+  if (!info.selectionText || !tab?.id) {
+    return info.selectionText;
+  }
+
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [info.frameId || 0] },
+      func: readSelectionAsMarkdown
+    });
+    return results?.[0]?.result || info.selectionText;
+  } catch (error) {
+    console.warn("Selection read failed:", error.message);
+    return info.selectionText;
+  }
 }
 
 async function loadSettings() {
@@ -239,16 +259,6 @@ async function logDiagnosticIfNeeded(result, context = {}) {
   }
 }
 
-async function focusTabAndInsert(tab, text, profile) {
-  if (!tab?.id || !tab.windowId) {
-    return { status: "tab_unavailable" };
-  }
-
-  await updateWindow(tab.windowId, { focused: true });
-  await updateTab(tab.id, { active: true });
-  return executeScript(tab.id, text, profile);
-}
-
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -300,20 +310,24 @@ function waitForTabComplete(tabId, timeoutMs = 15000) {
 
 async function openAndInsertText(service, text) {
   const tabs = await queryTabs({ url: service.urlPattern });
+  let newTab;
 
   if (tabs.length > 0) {
-    const targetTab = pickMostRecentTab(tabs);
-    return focusTabAndInsert(targetTab, text, service.profile);
+    // A new chat next to the open one: the old conversation must not affect the
+    // answer, and an unsent draft must not be erased.
+    const { windowId } = pickMostRecentTab(tabs);
+    newTab = await createTab({ url: service.newUrl, windowId, active: true });
+    await updateWindow(windowId, { focused: true });
+  } else {
+    const newWindow = await createWindow({
+      url: service.newUrl,
+      type: "popup",
+      width: 1200,
+      height: 800
+    });
+    newTab = newWindow?.tabs?.[0];
   }
 
-  const newWindow = await createWindow({
-    url: service.newUrl,
-    type: "popup",
-    width: 1200,
-    height: 800
-  });
-
-  const newTab = newWindow?.tabs?.[0];
   if (!newTab?.id) {
     return { status: "tab_unavailable" };
   }
@@ -447,7 +461,9 @@ async function handleContextAction(action, info, tab) {
     return;
   }
 
-  const textToInsert = buildPageOrLinkPrompt(action.contextType, action.actionType, sourceUrl, tab?.title || "");
+  // The tab title describes the open page, not the page behind a link.
+  const title = action.contextType === "page" ? tab?.title || "" : "";
+  const textToInsert = buildPageOrLinkPrompt(action.actionType, sourceUrl, title);
   if (!textToInsert) {
     const result = { status: "command_invalid" };
     showActionStatus(result);
@@ -484,12 +500,10 @@ async function buildExtraCustomCommandContext(command, tab) {
     }
 
     return {
-      pageText: result.text,
+      pageText: getPageTextWithNote(result),
       selection: result.selection || "",
       url: result.url || tab.url || "",
-      title: result.title || tab.title || "",
-      pageDescription: result.description || "",
-      pageTextWasTruncated: result.wasTruncated ? "true" : "false"
+      title: result.title || tab.title || ""
     };
   } catch (error) {
     console.warn("Page text extraction failed:", error.message);
@@ -570,7 +584,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+chrome.contextMenus.onClicked.addListener(async (clickInfo, tab) => {
+  const info = { ...clickInfo, selectionText: await getFormattedSelection(clickInfo, tab) };
   const settings = await loadSettings();
   const customCommand = settings.customCommands.find((command) => command.id === info.menuItemId);
   if (customCommand) {

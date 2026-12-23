@@ -2,12 +2,13 @@
 
 A browser extension for Chrome, Edge, and Yandex Browser that adds context menu commands to quickly send selected text to popular AI assistants.
 
-Current version: **4.8**. In Yandex Browser the extension's service worker runs from a single bundled file, `background.bundle.js` (Yandex does not support ES-module service workers).
+Current version: **4.9**. In Yandex Browser the extension's service worker runs from a single bundled file, `background.bundle.js` (Yandex does not support ES-module service workers).
 
 ## Features
 
 - Send selected text to an AI assistant from the context menu in one click
-- Reuse an already opened AI tab (focus + insert), or open a new tab
+- Headings, lists, bold text, links, code, and tables in the selection are passed as Markdown
+- Every send opens a new chat: next to an already opened service tab, or in a new window
 - Auto-insert selected text into the chat input with fallback strategies
 - **ChatGPT**, **Qwen AI**, and **Grok** are pinned at the top of the menu with nested command submenus
 - Other services can be enabled, disabled, and reordered
@@ -15,7 +16,7 @@ Current version: **4.8**. In Yandex Browser the extension's service worker runs 
 - Five editable YouTube templates: article, summary, fact list, Telegram post, and research points — with service selection and the `{youtubeUrl}` variable
 - Custom user commands with their own prompt templates
 - Command profiles: base, marketing, editing, translation, research, YouTube, and Hermes Agent
-- Visible page text extraction for commands using the `{pageText}` variable
+- Visible page text extraction (up to 30,000 characters) for commands using the `{pageText}` variable
 - Settings import/export as JSON
 - Diagnostics log of recent errors without storing prompt text
 - Light and dark theme for the options page
@@ -32,7 +33,7 @@ Current version: **4.8**. In Yandex Browser the extension's service worker runs 
 | **Google Gemini** | Send text |
 | **Google AI Studio** | Send text |
 | **Claude** | Send text |
-| **DeepSeek** | Send text; summary, fact-checking, translation, and key points for pages and links |
+| **DeepSeek** | Send, translate to Russian, summary, fact-checking; summary, fact-checking, translation, and key points for pages and links |
 | **Z.ai** | Send text |
 | **Kimi AI** | Send text |
 | **Minimax** | Send text |
@@ -64,6 +65,10 @@ Send to AI
 |- Google AI Studio
 |- Claude
 |- DeepSeek
+|  |- Send selection
+|  |- Translate to Russian
+|  |- Make summary
+|  |- Perform fact-checking
 |- Z.ai
 |- Kimi AI
 |- Minimax
@@ -90,10 +95,13 @@ Available service commands:
 - **Grok → Translate to Russian** - translates the selected text to Russian before sending
 - **Grok → Make summary** - creates a concise summary of the selected text
 - **Grok → Perform fact-checking** - fact-checks claims in the selected text with reliability classification
+- **DeepSeek** - the same four commands for the selected text
 - **Pages and links** - summary, fact-checking, translation, and key points commands for a page or link in ChatGPT
 - **Pages and links in Qwen** - the same commands powered by Qwen
 - **Pages and links in Grok** - the same commands powered by Grok
 - **Pages and links in DeepSeek** - the same commands powered by DeepSeek
+
+Page and link commands pass the address and the instructions, not the page text.
 - **My commands** - custom prompt commands from settings
 
 ## Installation
@@ -147,7 +155,7 @@ Templates are editable on the options page: prompt text, title, target service, 
 6. Click **Save**
 7. Open the context menu on a page and pick the command in the **My commands** submenu
 
-For commands with the **Page text** context, the extension extracts the visible text of the current page and substitutes it into `{pageText}`.
+For commands with the **Page text** context, the extension extracts the visible text of the current page and substitutes it into `{pageText}`. If the page is longer than 30,000 characters, a truncation note is added.
 
 ### Menu Configuration
 
@@ -155,7 +163,7 @@ For commands with the **Page text** context, the extension extracts the visible 
 2. In the **Services** section enable or disable services
 3. Note that **ChatGPT**, **Qwen AI**, and **Grok** are pinned first
 4. Reorder the remaining services with drag and drop
-5. In the **Service commands** section toggle the nested commands of ChatGPT, Qwen AI, and Grok
+5. In the **Service commands** section toggle the nested commands of ChatGPT, Qwen AI, Grok, and DeepSeek
 6. In the **Qwen for pages and links**, **Grok for pages and links**, and **DeepSeek for pages and links** sections configure the page/link commands
 7. Click **Save**
 
@@ -220,7 +228,7 @@ Import goes through normalization: if the file contains outdated or redundant da
 - **Pinned priority for ChatGPT, Qwen AI, and Grok** in the service menu
 - **Unified text insertion pipeline** with fallback strategies and result verification:
   - React/contenteditable services (ChatGPT, Qwen, Grok, Claude, DeepSeek, Kimi, Minimax) use **paste-first**: a synthetic paste event, then a wait of up to 800 ms for the framework's async commit before falling back to `execCommand`/`textContent`;
-  - repeated attempts are guarded against re-entry, and an idempotent already-present check prevents duplicate insertion into an already opened tab;
+  - repeated attempts are guarded against re-entry, and an idempotent already-present check prevents duplicate insertion;
   - after insertion the value is re-checked after `settleMs`; if the framework wipes the text, the attempt is repeated.
 - **Strict YouTube hostname validation** and URL cleanup
 - **Editable YouTube templates** with the `{youtubeUrl}` variable and service selection
@@ -261,6 +269,7 @@ send-to-ai-extension/
 |- diagnostics.js
 |- profiles.js
 |- page-extractor.js
+|- selection-reader.js
 |- popup.html
 |- popup.css
 |- popup.js

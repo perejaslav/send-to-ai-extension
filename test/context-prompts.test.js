@@ -1,21 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildPageOrLinkPrompt } from "../context-prompts.js";
+import { buildPageOrLinkPrompt, buildTextPrompt, getPageTextWithNote } from "../context-prompts.js";
 
-test("buildPageOrLinkPrompt builds summary prompt for pages", () => {
-  const prompt = buildPageOrLinkPrompt("page", "summary", "https://example.com/page", "Example Page");
+test("page prompt asks to open the link and names the page", () => {
+  const prompt = buildPageOrLinkPrompt("summary", "https://example.com/page", "Example Page");
 
-  assert.match(prompt, /текущую страницу/);
-  assert.match(prompt, /сделай подробное саммари/);
-  assert.match(prompt, /https:\/\/example\.com\/page/);
-  assert.match(prompt, /Заголовок: Example Page/);
+  assert.match(prompt, /^Сделай саммари/);
+  assert.match(prompt, /Открой страницу по ссылке.*https:\/\/example\.com\/page\nЗаголовок страницы: Example Page/);
 });
 
-test("buildPageOrLinkPrompt builds factcheck prompt for links", () => {
-  const prompt = buildPageOrLinkPrompt("link", "factcheck", "https://example.com/link");
+test("link prompt has no title line", () => {
+  const prompt = buildPageOrLinkPrompt("factcheck", "https://example.com/link");
 
-  assert.match(prompt, /ссылку/);
-  assert.match(prompt, /проведи фактчекинг утверждений/);
+  assert.match(prompt, /Проведи фактчекинг/);
   assert.match(prompt, /📌 Статус/);
+  assert.match(prompt, /Открой страницу по ссылке.*https:\/\/example\.com\/link/);
+  assert.doesNotMatch(prompt, /Заголовок страницы:/);
+});
+
+test("unknown action gives no prompt", () => {
+  assert.equal(buildPageOrLinkPrompt("nope", "https://example.com"), null);
+});
+
+test("buildTextPrompt wraps the selected text", () => {
+  assert.match(buildTextPrompt("translate", "Hello"), /^Переведи на русский[\s\S]*<текст>\nHello\n<\/текст>$/);
+});
+
+test("getPageTextWithNote tells about truncation only when it happened", () => {
+  assert.equal(getPageTextWithNote({ text: "abc", wasTruncated: false }), "abc");
+  assert.equal(getPageTextWithNote({ text: "" }), "");
+  assert.match(
+    getPageTextWithNote({ text: "abc", wasTruncated: true, returnedTextLength: 3, textLength: 9 }),
+    /^abc\n\n\[Текст страницы обрезан: передано 3 из 9 символов/
+  );
 });

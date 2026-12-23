@@ -1,4 +1,5 @@
 import { SPECIAL_ACTIONS, SERVICE_CONFIGS } from "./services.js";
+import { readSelectionAsMarkdown } from "./selection-reader.js";
 import { normalizeSettings } from "./settings.js";
 import { loadSettingsFromStorage } from "./settings-storage.js";
 
@@ -106,17 +107,12 @@ async function readActiveTabSelection() {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: () => ({
-        text: window.getSelection?.().toString() || "",
-        title: document.title || "",
-        url: location.href || ""
-      })
+      func: readSelectionAsMarkdown
     });
 
-    const result = results?.[0]?.result || {};
-    state.selectionText = sanitizeSelection(result.text);
-    state.pageTitle = String(result.title || "");
-    state.pageUrl = String(result.url || tab.url || "");
+    state.selectionText = sanitizeSelection(results?.[0]?.result);
+    state.pageTitle = tab.title || "";
+    state.pageUrl = tab.url || "";
   } catch (error) {
     console.warn("Failed to read selection:", error.message);
     state.selectionText = "";
