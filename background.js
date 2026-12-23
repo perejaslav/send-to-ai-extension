@@ -5,7 +5,7 @@ import {
 import { appendDiagnosticsLog, getDiagnosticStatusTitle } from "./diagnostics.js";
 import { insertTextIntoPage } from "./insertion.js";
 import { extractVisiblePageText } from "./page-extractor.js";
-import { buildPageOrLinkPrompt } from "./context-prompts.js";
+import { buildPageOrLinkPrompt, getPageTextWithNote } from "./context-prompts.js";
 import { buildMenuDescriptors } from "./menus.js";
 import { DEFAULT_SETTINGS } from "./settings.js";
 import { LOCAL_SETTINGS_KEYS, SYNC_SETTINGS_KEYS, loadSettingsFromStorage } from "./settings-storage.js";
@@ -53,9 +53,9 @@ function updateWindow(windowId, updateInfo) {
   });
 }
 
-function updateTab(tabId, updateProperties) {
+function createTab(createProperties) {
   return new Promise((resolve, reject) => {
-    chrome.tabs.update(tabId, updateProperties, (tab) => {
+    chrome.tabs.create(createProperties, (tab) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
         return;
@@ -239,16 +239,6 @@ async function logDiagnosticIfNeeded(result, context = {}) {
   }
 }
 
-async function focusTabAndInsert(tab, text, profile) {
-  if (!tab?.id || !tab.windowId) {
-    return { status: "tab_unavailable" };
-  }
-
-  await updateWindow(tab.windowId, { focused: true });
-  await updateTab(tab.id, { active: true });
-  return executeScript(tab.id, text, profile);
-}
-
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -300,20 +290,24 @@ function waitForTabComplete(tabId, timeoutMs = 15000) {
 
 async function openAndInsertText(service, text) {
   const tabs = await queryTabs({ url: service.urlPattern });
+  let newTab;
 
   if (tabs.length > 0) {
-    const targetTab = pickMostRecentTab(tabs);
-    return focusTabAndInsert(targetTab, text, service.profile);
+    // A new chat next to the open one: the old conversation must not affect the
+    // answer, and an unsent draft must not be erased.
+    const { windowId } = pickMostRecentTab(tabs);
+    newTab = await createTab({ url: service.newUrl, windowId, active: true });
+    await updateWindow(windowId, { focused: true });
+  } else {
+    const newWindow = await createWindow({
+      url: service.newUrl,
+      type: "popup",
+      width: 1200,
+      height: 800
+    });
+    newTab = newWindow?.tabs?.[0];
   }
 
-  const newWindow = await createWindow({
-    url: service.newUrl,
-    type: "popup",
-    width: 1200,
-    height: 800
-  });
-
-  const newTab = newWindow?.tabs?.[0];
   if (!newTab?.id) {
     return { status: "tab_unavailable" };
   }
@@ -418,6 +412,20 @@ async function handleYouTubeTemplateAction(linkUrl, templateId, settings) {
   });
 }
 
+async function readPageTextForPrompt(tab) {
+  if (!tab?.id) {
+    return "";
+  }
+
+  try {
+    return getPageTextWithNote(await executePageExtraction(tab.id));
+  } catch (error) {
+    // Some pages forbid scripts; the prompt then asks to open the link instead.
+    console.warn("Page text extraction failed:", error.message);
+    return "";
+  }
+}
+
 async function handleContextAction(action, info, tab) {
   const sourceUrl = action.contextType === "page"
     ? info.pageUrl || tab?.url || ""
@@ -447,7 +455,10 @@ async function handleContextAction(action, info, tab) {
     return;
   }
 
-  const textToInsert = buildPageOrLinkPrompt(action.contextType, action.actionType, sourceUrl, tab?.title || "");
+  const pageSource = action.contextType === "page"
+    ? { title: tab?.title || "", pageText: await readPageTextForPrompt(tab) }
+    : {};
+  const textToInsert = buildPageOrLinkPrompt(action.contextType, action.actionType, sourceUrl, pageSource);
   if (!textToInsert) {
     const result = { status: "command_invalid" };
     showActionStatus(result);
@@ -484,12 +495,10 @@ async function buildExtraCustomCommandContext(command, tab) {
     }
 
     return {
-      pageText: result.text,
+      pageText: getPageTextWithNote(result),
       selection: result.selection || "",
       url: result.url || tab.url || "",
-      title: result.title || tab.title || "",
-      pageDescription: result.description || "",
-      pageTextWasTruncated: result.wasTruncated ? "true" : "false"
+      title: result.title || tab.title || ""
     };
   } catch (error) {
     console.warn("Page text extraction failed:", error.message);

@@ -130,7 +130,13 @@ export function insertTextIntoPage(text, profile) {
     return isMeaningfullyInserted(element.textContent, value);
   };
 
-  const clearEditableContent = (element) => {
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const clearEditableContent = async (element) => {
+    if (!element.textContent) {
+      return;
+    }
+
     try {
       const selection = window.getSelection();
       const range = document.createRange();
@@ -150,9 +156,18 @@ export function insertTextIntoPage(text, profile) {
     if (element.textContent) {
       element.textContent = "";
     }
+
+    // Editors with their own document model notice the change asynchronously;
+    // without a pause the new text is appended to the old one.
+    await pause(100);
   };
 
-  const normalizeForCompare = (value) => String(value || "").replace(/\s+/g, " ").trim();
+  // textContent drops line breaks between paragraphs, and some editors turn
+  // pasted Markdown into formatting, so only letters and digits are compared.
+  const normalizeForCompare = (value) => {
+    const source = String(value || "");
+    return source.replace(/[^\p{L}\p{N}]+/gu, "") || source.replace(/\s+/g, "");
+  };
 
   const isMeaningfullyInserted = (actualValue, expectedValue) => {
     const actual = normalizeForCompare(actualValue);
@@ -188,7 +203,7 @@ export function insertTextIntoPage(text, profile) {
   const setContentEditableValue = async (element, value) => {
     element.focus();
     element.click();
-    clearEditableContent(element);
+    await clearEditableContent(element);
 
     let inserted = false;
     let method = "fallback-textContent";
@@ -205,10 +220,15 @@ export function insertTextIntoPage(text, profile) {
     }
 
     if (!inserted) {
+      // A partly accepted paste would otherwise be duplicated.
+      await clearEditableContent(element);
+
       try {
         inserted = document.execCommand("insertText", false, value);
         if (inserted) {
           method = "execCommand-insertText";
+          // Quill may drop most of the text right after accepting it.
+          await pause(100);
         }
       } catch {
         inserted = false;

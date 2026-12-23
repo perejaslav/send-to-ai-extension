@@ -2,12 +2,12 @@
 
 A browser extension for Chrome, Edge, and Yandex Browser that adds context menu commands to quickly send selected text to popular AI assistants.
 
-Current version: **4.8.1**. In Yandex Browser the extension's service worker runs from a single bundled file, `background.bundle.js` (Yandex does not support ES-module service workers).
+Current version: **4.8.2**. In Yandex Browser the extension's service worker runs from a single bundled file, `background.bundle.js` (Yandex does not support ES-module service workers).
 
 ## Features
 
 - Send selected text to an AI assistant from the context menu in one click
-- Reuse an already opened AI tab (focus + insert), or open a new tab
+- Every send opens a new chat: next to an already opened service tab, or in a new window
 - Auto-insert selected text into the chat input with fallback strategies
 - **ChatGPT**, **Qwen AI**, and **Grok** are pinned at the top of the menu with nested command submenus
 - Other services can be enabled, disabled, and reordered
@@ -15,7 +15,7 @@ Current version: **4.8.1**. In Yandex Browser the extension's service worker run
 - Five editable YouTube templates: article, summary, fact list, Telegram post, and research points — with service selection and the `{youtubeUrl}` variable
 - Custom user commands with their own prompt templates
 - Command profiles: base, marketing, editing, translation, research, YouTube, and Hermes Agent
-- Visible page text extraction for commands using the `{pageText}` variable
+- Visible page text extraction (up to 30,000 characters) for page commands and the `{pageText}` variable
 - Settings import/export as JSON
 - Diagnostics log of recent errors without storing prompt text
 - Light and dark theme for the options page
@@ -94,6 +94,8 @@ Available service commands:
 - **Pages and links in Qwen** - the same commands powered by Qwen
 - **Pages and links in Grok** - the same commands powered by Grok
 - **Pages and links in DeepSeek** - the same commands powered by DeepSeek
+
+Page commands put the visible page text into the prompt, or the link if the text cannot be read. Link commands pass only the address. If a page is longer than 30,000 characters, the prompt says that the text was truncated.
 - **My commands** - custom prompt commands from settings
 
 ## Installation
@@ -220,7 +222,7 @@ Import goes through normalization: if the file contains outdated or redundant da
 - **Pinned priority for ChatGPT, Qwen AI, and Grok** in the service menu
 - **Unified text insertion pipeline** with fallback strategies and result verification:
   - React/contenteditable services (ChatGPT, Qwen, Grok, Claude, DeepSeek, Kimi, Minimax) use **paste-first**: a synthetic paste event, then a wait of up to 800 ms for the framework's async commit before falling back to `execCommand`/`textContent`;
-  - repeated attempts are guarded against re-entry, and an idempotent already-present check prevents duplicate insertion into an already opened tab;
+  - repeated attempts are guarded against re-entry, and an idempotent already-present check prevents duplicate insertion;
   - after insertion the value is re-checked after `settleMs`; if the framework wipes the text, the attempt is repeated.
 - **Strict YouTube hostname validation** and URL cleanup
 - **Editable YouTube templates** with the `{youtubeUrl}` variable and service selection
